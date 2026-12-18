@@ -1,0 +1,111 @@
+{
+  "id": "leadHookEntry001",
+  "name": "Lead entry: website webhook",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "a2",
+      "name": "Website webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "9d7e3a42-6c1b-4f0e-8b9a-2e4f5d6c7b02",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead",
+        "responseMode": "responseNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Normalize lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Both entry points end up in the same shape.\nconst j = $json;\nconst fromForm = j['Email or phone'] !== undefined;\nconst body = fromForm ? j : (j.body || {});\nconst clean = (v, max) => String(v ?? '').replace(/\\s+/g, ' ').trim().slice(0, max);\n\nconst lead = {\n  source: fromForm ? 'form' : 'webhook',\n  name: clean(fromForm ? j['Name'] : body.name, 120),\n  contact: clean(fromForm ? j['Email or phone'] : body.contact, 160),\n  message: clean(fromForm ? j['What do you need?'] : body.message, 4000),\n};\n\nconst missing = ['name', 'contact', 'message'].filter(k => !lead[k]);\nif (missing.length) {\n  throw new Error('Missing fields: ' + missing.join(', '));\n}\nreturn { json: lead };"
+      }
+    },
+    {
+      "id": "w3",
+      "name": "Qualify and save",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "leadCore00000001",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a14",
+      "name": "Reply to website",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ id: $json.id, score: $json.score, reply: $json.reply_draft }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Website webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize lead": {
+      "main": [
+        [
+          {
+            "node": "Qualify and save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify and save": {
+      "main": [
+        [
+          {
+            "node": "Reply to website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}

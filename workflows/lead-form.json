@@ -1,0 +1,134 @@
+{
+  "id": "leadFormEntry001",
+  "name": "Lead entry: quote form",
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "nodes": [
+    {
+      "id": "a1",
+      "name": "Quote request form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5b0c1f6e-1a52-4d8e-9a51-0f6a3c2d7e01",
+      "parameters": {
+        "formTitle": "Get a quote",
+        "formDescription": "Tell us what you need. We reply within one business day.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email or phone",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "What do you need?",
+              "fieldType": "textarea",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {
+          "buttonLabel": "Send request",
+          "appendAttribution": false,
+          "path": "quote"
+        }
+      }
+    },
+    {
+      "id": "a3",
+      "name": "Normalize lead",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Both entry points end up in the same shape.\nconst j = $json;\nconst fromForm = j['Email or phone'] !== undefined;\nconst body = fromForm ? j : (j.body || {});\nconst clean = (v, max) => String(v ?? '').replace(/\\s+/g, ' ').trim().slice(0, max);\n\nconst lead = {\n  source: fromForm ? 'form' : 'webhook',\n  name: clean(fromForm ? j['Name'] : body.name, 120),\n  contact: clean(fromForm ? j['Email or phone'] : body.contact, 160),\n  message: clean(fromForm ? j['What do you need?'] : body.message, 4000),\n};\n\nconst missing = ['name', 'contact', 'message'].filter(k => !lead[k]);\nif (missing.length) {\n  throw new Error('Missing fields: ' + missing.join(', '));\n}\nreturn { json: lead };"
+      }
+    },
+    {
+      "id": "f3",
+      "name": "Qualify and save",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "leadCore00000001",
+          "mode": "id"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a13",
+      "name": "Thank-you page",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        720,
+        0
+      ],
+      "webhookId": "2f4a6b8c-0d1e-4f2a-9b3c-5d7e9f1a3b03",
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Thanks, we got your request",
+        "completionMessage": "={{ $json.reply_draft || 'A manager will read your request and reply within one business day.' }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Quote request form": {
+      "main": [
+        [
+          {
+            "node": "Normalize lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize lead": {
+      "main": [
+        [
+          {
+            "node": "Qualify and save",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qualify and save": {
+      "main": [
+        [
+          {
+            "node": "Thank-you page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {}
+}
