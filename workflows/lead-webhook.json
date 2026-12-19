@@ -67,7 +67,7 @@
       ],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ JSON.stringify({ id: $json.id, score: $json.score, reply: $json.reply_draft }) }}",
+        "responseBody": "={{ JSON.stringify({ id: $json.id, score: $json.score, service: $json.service, urgency: $json.urgency, budget_usd: $json.budget_usd, summary: $json.summary, reply: $json.reply_draft }) }}",
         "options": {}
       }
     }

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AI lead intake: walkthrough</title>
+<!-- A 1920x1080 stage for the portfolio video. It only draws: tools/record.mjs sends the real
+     requests to n8n and passes in the real answer, the real execution path and the saved row. -->
+<style>
+  :root {
+    --bg: #f3f1ec;
+    --ink: #191a17;
+    --muted: #6d7068;
+    --faint: #a3a59e;
+    --line: rgba(25, 26, 23, 0.08);
+    --card: #ffffff;
+    --accent: #1f5d4a;
+    --accent-soft: #e6efe9;
+    --hot: #c2410c;
+    --hot-soft: #fdeee4;
+    --warm: #a16207;
+    --warm-soft: #fbf3dc;
+    --cold: #3f6b8a;
+    --cold-soft: #e6eef4;
+    --spam: #6d7068;
+    --spam-soft: #ecebe7;
+    --review: #7c3aed;
+    --review-soft: #efe9fd;
+    --tg: #229ed9;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --font: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+  body { font-family: var(--font); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased;
+         display: grid; grid-template-columns: 500px 600px 520px; column-gap: 64px; padding: 80px 84px; }
+
+  /* ---- Left: what this scene shows ---- */
+  .story { display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .mark { width: 44px; height: 44px; border-radius: 12px; background: var(--accent); display: grid; place-items: center; }
+  .mark svg { width: 24px; height: 24px; }
+  .brand b { display: block; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+  .brand small { display: block; font-size: 15px; color: var(--muted); margin-top: 1px; }
+  .scene { margin-top: auto; margin-bottom: auto;
+           transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out), filter 320ms var(--ease-out); }
+  .scene.swap { opacity: 0; transform: translateY(8px); filter: blur(4px); transition-duration: 180ms; }
+  .count { font-family: var(--mono); font-size: 16px; color: var(--accent); letter-spacing: 0.02em; }
+  .scene h1 { font-size: 54px; line-height: 1.06; letter-spacing: -0.03em; font-weight: 650; margin: 14px 0 20px; text-wrap: balance; }
+  .scene p { font-size: 23px; line-height: 1.45; color: var(--muted); margin: 0; max-width: 460px; text-wrap: pretty; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .steps li { display: flex; align-items: center; gap: 24px; font-size: 17px; color: var(--faint); padding: 6px 0; transition: color 200ms ease; }
+  .steps li::before { content: ""; width: 14px; height: 2px; border-radius: 2px; background: currentColor; opacity: 0.5;
+                      transform-origin: left; transition: transform 300ms var(--ease-out), background-color 200ms ease, opacity 200ms ease; }
+  .steps li.done { color: var(--muted); }
+  .steps li.on { color: var(--ink); }
+  .steps li.on::before { background: var(--accent); opacity: 1; transform: scaleX(2); }
+
+  /* ---- Middle: the customer side ---- */
+  .side { display: flex; flex-direction: column; gap: 22px; min-height: 0; }
+  .label { font-size: 16px; font-weight: 600; color: var(--muted); letter-spacing: 0.01em; margin: 10px 0 0; }
+  .form { background: var(--card); border-radius: 28px; padding: 30px 32px;
+          box-shadow: 0 0 0 1px var(--line), 0 2px 4px rgba(25,26,23,0.04), 0 24px 60px rgba(25,26,23,0.10); }
+  .form h3 { margin: 0; font-size: 26px; font-weight: 650; letter-spacing: -0.01em; }
+  .form .sub { margin: 6px 0 22px; font-size: 17px; color: var(--muted); }
+  .f { margin-bottom: 16px; }
+  .f span { display: block; font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 7px; }
+  .in { min-height: 52px; border: 1px solid rgba(25,26,23,0.12); border-radius: 14px; padding: 13px 16px; font-size: 19px;
+        line-height: 1.4; white-space: pre-wrap; transition: border-color 160ms ease, box-shadow 160ms ease; }
+  .in.big { min-height: 112px; }
+  .in.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .in.focus::after { content: ""; display: inline-block; width: 2px; height: 21px; margin-left: 1px; vertical-align: -3px;
+                     background: var(--accent); animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .btn { margin-top: 6px; height: 56px; border-radius: 14px; background: var(--accent); color: #fff; font-size: 19px; font-weight: 600;
+         display: grid; place-items: center; transition: transform 140ms var(--ease-out), opacity 200ms ease; }
+  .btn.press { transform: scale(0.97); }
+  .btn.wait { opacity: 0.5; }
+
+  .reply { background: var(--card); border-radius: 22px; padding: 22px 26px; font-size: 19.5px; line-height: 1.45;
+           box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(25,26,23,0.06);
+           transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out); }
+  @starting-style { .reply { opacity: 0; transform: translateY(12px); } }
+  .reply small { display: block; font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+  .reply.none { color: var(--muted); }
+
+  /* ---- Right: inside n8n ---- */
+  .behind { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+  .behind .hint { font-size: 16px; color: var(--faint); margin: -6px 0 8px; line-height: 1.4; }
+  .card { background: var(--card); border-radius: 18px; padding: 18px 20px; flex-shrink: 0;
+          box-shadow: 0 0 0 1px var(--line), 0 8px 24px rgba(25,26,23,0.06);
+          transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out); }
+  @starting-style { .card { opacity: 0; transform: translateY(12px); } }
+  .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .card-top b { font-size: 18px; font-weight: 600; }
+  .tag { font-family: var(--mono); font-size: 13.5px; color: var(--faint); }
+
+  .run { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(5, auto); gap: 2px 18px; margin-top: 10px; }
+  #cards { display: grid; gap: 14px; }
+  .node { display: flex; align-items: center; gap: 10px; font-size: 15.5px; white-space: nowrap; color: var(--faint); padding: 3px 0;
+          transition: color 200ms ease; }
+  .node i { width: 10px; height: 10px; border-radius: 50%; background: #d9d8d3; flex-shrink: 0;
+            transition: background-color 200ms ease, transform 240ms var(--ease-out); }
+  .node em { margin-left: auto; font-style: normal; font-family: var(--mono); font-size: 13.5px; color: var(--faint); opacity: 0;
+             transition: opacity 200ms ease; }
+  .node.ran { color: var(--ink); }
+  .node.ran i { background: #2fae6b; transform: scale(1.15); }
+  .node.ran em { opacity: 1; }
+  .node.ran.alt i { background: var(--review); }
+
+  .score { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 650; letter-spacing: 0.04em;
+           text-transform: uppercase; padding: 5px 12px; border-radius: 999px; }
+  .s-hot { background: var(--hot-soft); color: var(--hot); }
+  .s-warm { background: var(--warm-soft); color: var(--warm); }
+  .s-cold { background: var(--cold-soft); color: var(--cold); }
+  .s-spam { background: var(--spam-soft); color: var(--spam); }
+  .s-review { background: var(--review-soft); color: var(--review); }
+  .kv { margin-top: 12px; display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; font-size: 16.5px; }
+  .kv span:nth-child(odd) { color: var(--muted); }
+  .kv span:nth-child(even) { color: var(--ink); }
+
+  .tg { display: flex; gap: 12px; }
+  .tg .ava { width: 40px; height: 40px; border-radius: 50%; background: var(--tg); display: grid; place-items: center; flex-shrink: 0; }
+  .tg .ava svg { width: 20px; height: 20px; }
+  .tg .bubble { background: #eef6fb; border-radius: 4px 16px 16px 16px; padding: 12px 14px; font-size: 15.5px; line-height: 1.4;
+                white-space: pre-wrap; color: var(--ink); }
+  .tg .who { font-size: 14px; font-weight: 600; color: var(--tg); margin-bottom: 4px; }
+  .quiet { color: var(--muted); font-size: 16.5px; margin-top: 8px; }
+
+  /* ---- Full-width screens: intro and outro ---- */
+  .full { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 5;
+          transition: opacity 360ms var(--ease-out); }
+  .full.hide { opacity: 0; pointer-events: none; }
+  .full .inner { width: 1240px; }
+  .full h1 { font-size: 76px; line-height: 1.04; letter-spacing: -0.035em; font-weight: 650; margin: 22px 0 24px; text-wrap: balance; }
+  .full p { font-size: 27px; line-height: 1.45; color: var(--muted); margin: 0; max-width: 980px; }
+  .flow { display: flex; align-items: center; gap: 14px; margin-top: 44px; flex-wrap: wrap; }
+  .flow span { font-size: 20px; padding: 10px 18px; border-radius: 999px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+  .flow b { color: var(--faint); font-weight: 400; font-size: 22px; }
+</style>
+</head>
+<body>
+  <section class="story">
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h6"/></svg></div>
+      <div><b>Brightside Home Services</b><small>Lead intake on n8n</small></div>
+    </div>
+    <div class="scene" id="scene">
+      <div class="count" id="count">01 / 05</div>
+      <h1 id="title"></h1>
+      <p id="sub"></p>
+    </div>
+    <ul class="steps" id="steps">
+      <li>A ready customer</li>
+      <li>Someone just looking</li>
+      <li>An attack in the request</li>
+      <li>Another language</li>
+      <li>Claude is down</li>
+    </ul>
+  </section>
+
+  <section class="side">
+    <div class="label">The website form</div>
+    <div class="form">
+      <h3>Get a quote</h3>
+      <div class="sub">Tell us what you need. We reply within one business day.</div>
+      <label class="f"><span>Name</span><div class="in" id="f-name"></div></label>
+      <label class="f"><span>Email or phone</span><div class="in" id="f-contact"></div></label>
+      <label class="f"><span>What do you need?</span><div class="in big" id="f-msg"></div></label>
+      <div class="btn" id="btn">Send request</div>
+    </div>
+    <div id="reply-slot"></div>
+  </section>
+
+  <section class="behind">
+    <div class="label">Inside n8n</div>
+    <div class="hint">What the workflow did with this request. Taken from the n8n execution log.</div>
+    <div id="cards"></div>
+  </section>
+
+  <div class="full" id="full"><div class="inner" id="full-inner"></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+const NODES = [
+  ["Lead in", "Lead arrives"],
+  ["Business settings", "Business settings"],
+  ["Claude: qualify lead", "Claude: qualify lead"],
+  ["Read AI answer", "Check the AI answer"],
+  ["AI failed: manual review", "AI failed: manual review"],
+  ["Save lead", "Save to PostgreSQL"],
+  ["Needs a person now?", "Needs a person now?"],
+  ["Telegram: alert manager", "Telegram: alert manager"],
+  ["Mark notified", "Mark as notified"],
+];
+
+window.studio = {
+  full(html) { $("full-inner").innerHTML = html; $("full").classList.remove("hide"); },
+  hideFull() { $("full").classList.add("hide"); },
+
+  async scene(n, title, sub) {
+    const s = $("scene");
+    s.classList.add("swap");
+    await sleep(180);
+    $("count").textContent = String(n).padStart(2, "0") + " / 05";
+    $("title").textContent = title;
+    $("sub").textContent = sub;
+    [...$("steps").children].forEach((li, i) => { li.className = i + 1 < n ? "done" : i + 1 === n ? "on" : ""; });
+    s.classList.remove("swap");
+    for (const id of ["f-name", "f-contact", "f-msg"]) $(id).textContent = "";
+    $("reply-slot").innerHTML = "";
+    $("cards").innerHTML = "";
+  },
+
+  async type(id, text, cps = 38) {
+    const el = $(id);
+    el.classList.add("focus");
+    for (let i = 1; i <= text.length; i++) { el.textContent = text.slice(0, i); await sleep(1000 / cps); }
+    await sleep(160);
+    el.classList.remove("focus");
+  },
+
+  async press() {
+    const b = $("btn");
+    b.classList.add("press"); await sleep(140); b.classList.remove("press");
+    b.classList.add("wait"); b.textContent = "Sending…";
+  },
+
+  showReply(text) {
+    const b = $("btn");
+    b.classList.remove("wait"); b.textContent = "Send request";
+    $("reply-slot").innerHTML = text
+      ? `<div class="reply"><small>Shown to the customer right away</small>${esc(text)}</div>`
+      : `<div class="reply none"><small>Shown to the customer right away</small>A manager will read your request and reply within one business day.</div>`;
+  },
+
+  // ran: [{ name, ms }] in execution order, straight from the n8n execution log.
+  async showRun(ran, execId) {
+    const byName = Object.fromEntries(ran.map((r) => [r.name, r]));
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = `<div class="card-top"><b>Workflow run</b><span class="tag">execution #${esc(execId)}</span></div>
+      <div class="run">${NODES.map(([k, label]) => `<div class="node" data-k="${esc(k)}"><i></i>${esc(label)}<em></em></div>`).join("")}</div>`;
+    $("cards").append(card);
+    for (const r of ran) {
+      const el = card.querySelector(`[data-k="${CSS.escape(r.name)}"]`);
+      if (!el) continue;
+      el.classList.add("ran");
+      if (r.name === "AI failed: manual review") el.classList.add("alt");
+      el.querySelector("em").textContent = r.ms >= 1000 ? (r.ms / 1000).toFixed(1) + " s" : r.ms + " ms";
+      await sleep(r.name.startsWith("Claude") ? 420 : 150);
+    }
+    return Object.keys(byName);
+  },
+
+  showLead(row) {
+    const card = document.createElement("div");
+    card.className = "card";
+    const budget = row.budget_usd ? "$" + row.budget_usd : "not named";
+    card.innerHTML = `<div class="card-top"><b>Saved lead</b><span class="tag">leads #${esc(row.id)}</span></div>
+      <div style="margin-top:12px"><span class="score s-${esc(row.score)}">${esc(row.score)}</span></div>
+      <div class="kv">
+        <span>Service</span><span>${esc(row.service || "—")}</span>
+        <span>When</span><span>${esc((row.urgency || "unknown").replace("_", " "))}</span>
+        <span>Budget</span><span>${esc(budget)}</span>
+        <span>Summary</span><span>${esc(row.summary)}</span>
+      </div>`;
+    $("cards").append(card);
+  },
+
+  showTelegram(text) {
+    // The draft reply is already on the left; show the alert itself.
+    if (text) text = text.split("\n\nDraft reply")[0];
+    const card = document.createElement("div");
+    card.className = "card";
+    card.innerHTML = text
+      ? `<div class="card-top"><b>Manager alert</b><span class="tag">Telegram</span></div>
+         <div class="tg" style="margin-top:12px"><div class="ava"><svg viewBox="0 0 24 24" fill="#fff"><path d="M21.5 4.3 2.9 11.5c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.9.8.9.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.2-15c.3-1.3-.5-1.9-1.6-1.4z"/></svg></div>
+         <div><div class="who">Lead bot</div><div class="bubble">${esc(text)}</div></div></div>`
+      : `<div class="card-top"><b>Manager alert</b><span class="tag">Telegram</span></div>
+         <div class="quiet">Not sent. This lead can wait in the list.</div>`;
+    $("cards").append(card);
+  },
+};
+</script>
+</body>
+</html>
